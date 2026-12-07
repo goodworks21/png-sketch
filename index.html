@@ -152,7 +152,7 @@ button,input{font:inherit;color:inherit}
   </div>
   <div class="ipanel" id="ipanel">
     <span>이미지를 끌어 옮기고, 모서리로 크기 조절</span>
-    <label class="tg">투명도<input type="range" id="iOp" min="10" max="100" value="50" aria-label="이미지 투명도" style="width:90px;accent-color:var(--acc)"></label>
+    <label class="tg">투명도 <b id="iOpV">0%</b><input type="range" id="iOp" min="0" max="90" value="0" aria-label="이미지 투명도 (0%는 원래대로 선명)" style="width:90px;accent-color:var(--acc)"></label>
     <label class="tg"><input type="checkbox" id="iInc">이미지도 함께 저장</label>
     <label class="tg" title="정밀 지우개로 문지른 이미지 부분이 투명해져요"><input type="checkbox" id="iErs" checked>정밀 지우개로 이미지도 지우기</label>
     <span class="psep"></span>
@@ -472,7 +472,7 @@ function wandApply(c,o){
 let wandOn=false;
 function setWand(on){wandOn=on;$('iWand').setAttribute('aria-pressed',String(on));stage.classList.toggle('wanding',on)}
 function runWand(o){if(!im||!im.cv)return;record();strokes.push({tool:'ie',iid:im.id,wand:o,pts:[]});
-  if(!im.inc||im.op<1){im.inc=true;im.op=1;$('iInc').checked=true;$('iOp').value=100}
+  if(!im.inc||im.op<1){im.inc=true;im.op=1;$('iInc').checked=true;$('iOp').value=0;$('iOpV').textContent='0%'}
   sync();saveIm();toast(o.mode==='edge'?'배경을 지웠어요 · 남은 곳은 마법봉이나 정밀 지우개로 다듬으세요':'눌러진 색 영역을 지웠어요')}
 $('iAuto').onclick=()=>runWand({mode:'edge',tol:+$('iTol').value});
 $('iWand').onclick=()=>setWand(!wandOn);
@@ -487,7 +487,7 @@ function drawBg(){bctx.setTransform(1,0,0,1,0,0);bctx.clearRect(0,0,bgcv.width,b
   $('imgBtn').querySelector('span').textContent=im?'이미지 ✓':'이미지'}
 function saveIm(){try{if(im)localStorage.setItem('pngSketchImg',JSON.stringify({src:im.src,id:im.id,ers:im.ers,x:im.x,y:im.y,w:im.w,h:im.h,op:im.op,inc:im.inc}));else localStorage.removeItem('pngSketchImg')}catch(_){toast('이미지가 커서 새로고침하면 사라질 수 있어요')}}
 function setImging(on){if(!on)setWand(false);if(on&&!im)return;if(on&&cropping)setCropping(false);if(on)selClear();imging=on;stage.classList.toggle('imging',on);$('imgBtn').setAttribute('aria-pressed',String(on));
-  if(im){$('iOp').value=Math.round(im.op*100);$('iInc').checked=im.inc;$('iErs').checked=im.ers}drawBg();if(!on)saveIm()}
+  if(im){$('iOp').value=Math.round((1-im.op)*100);$('iOpV').textContent=$('iOp').value+'%';$('iInc').checked=im.inc;$('iErs').checked=im.ers}drawBg();if(!on)saveIm()}
 function loadImage(file){
   if(!file||!/^image\//.test(file.type)){toast('이미지 파일만 넣을 수 있어요');return}
   const url=URL.createObjectURL(file),img=new Image();
@@ -495,14 +495,14 @@ function loadImage(file){
     const m=2048,sc=Math.min(1,m/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
     const src=c.toDataURL(file.type==='image/jpeg'?'image/jpeg':'image/png',.9),el=new Image();
     el.onload=()=>{const f=Math.min(W*.8/el.width,H*.8/el.height,1/dpr*2);const w=el.width*f,h=el.height*f;
-      im={img:el,src,id:Date.now(),x:(W-w)/2,y:(H-h)/2,w,h,op:im?im.op:.5,inc:im?im.inc:false,ers:im?im.ers:true};rebuildImg();$('hint').style.opacity=0;setImging(true);saveIm()};el.src=src};
+      im={img:el,src,id:Date.now(),x:(W-w)/2,y:(H-h)/2,w,h,op:1,inc:im?im.inc:false,ers:im?im.ers:true};rebuildImg();$('hint').style.opacity=0;setImging(true);saveIm()};el.src=src};
   img.onerror=()=>{URL.revokeObjectURL(url);toast('이 이미지는 열 수 없어요 (HEIC는 JPG로 바꿔 주세요)')};img.src=url}
 $('imgBtn').onclick=()=>{if(!im)$('imgFile').click();else setImging(!imging)};
 $('imgFile').addEventListener('change',e=>{loadImage(e.target.files[0]);e.target.value=''});
 $('iNew').onclick=()=>$('imgFile').click();
 $('iDone').onclick=()=>setImging(false);
 $('iDel').onclick=()=>{im=null;setImging(false);drawBg();saveIm();sync();toast('이미지를 뺐어요')};
-$('iOp').addEventListener('input',e=>{if(im){im.op=e.target.value/100;drawBg()}});
+$('iOp').addEventListener('input',e=>{$('iOpV').textContent=e.target.value+'%';if(im){im.op=1-e.target.value/100;drawBg()}});
 $('iInc').addEventListener('change',e=>{if(im){im.inc=e.target.checked;saveIm()}});
 $('iErs').addEventListener('change',e=>{if(im){im.ers=e.target.checked;saveIm()}});
 document.addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();loadImage(it.getAsFile())}});
@@ -520,7 +520,7 @@ iLayer.addEventListener('pointermove',e=>{if(!idrag||e.pointerId!==idrag.id)retu
   drawBg()});
 function iEnd(e){if(idrag&&e.pointerId===idrag.id){idrag=null;saveIm()}}
 iLayer.addEventListener('pointerup',iEnd);iLayer.addEventListener('pointercancel',iEnd);
-try{const d=JSON.parse(localStorage.getItem('pngSketchImg')||'null');if(d&&d.src&&d.src.startsWith('data:image/')){const el=new Image();el.onload=()=>{im={img:el,src:d.src,id:+d.id||0,x:+d.x||0,y:+d.y||0,w:+d.w||el.width,h:+d.h||el.height,op:+d.op||.5,inc:!!d.inc,ers:d.ers!==false};rebuildImg();drawBg();sync()};el.src=d.src}}catch(_){}
+try{const d=JSON.parse(localStorage.getItem('pngSketchImg')||'null');if(d&&d.src&&d.src.startsWith('data:image/')){const el=new Image();el.onload=()=>{im={img:el,src:d.src,id:+d.id||0,x:+d.x||0,y:+d.y||0,w:+d.w||el.width,h:+d.h||el.height,op:+d.op||1,inc:!!d.inc,ers:d.ers!==false};rebuildImg();drawBg();sync()};el.src=d.src}}catch(_){}
 
 /* restore draft */
 try{const s=JSON.parse(localStorage.getItem('pngSketch')||'[]');if(Array.isArray(s))strokes=s}catch(_){}
