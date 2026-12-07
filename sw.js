@@ -1,6 +1,6 @@
 // 스케치 오프라인 실행용 서비스 워커
 // 앱 파일을 기기에 저장해 두고, 인터넷이 있으면 최신 버전을 받아 씁니다.
-var CACHE = "pngsketch-v3";
+var CACHE = "pngsketch-v4";
 var FILES = ["./", "index.html", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", function (e) {

@@ -85,6 +85,7 @@ button,input{font:inherit;color:inherit}
     <button class="b" id="clr" title="모두 지우기"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
   </div>
   <button class="b" id="imgBtn" aria-pressed="false" title="이미지를 불러와 그 위에 그리기 (붙여넣기·끌어놓기도 돼요)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg><span class="hide-s">이미지</span></button>
+  <button class="b" id="cutBtn" title="누끼 따기: 이미지 배경을 지워 투명 PNG로"><svg viewBox="0 0 24 24"><path d="M6 3v4M4 5h4M17 15v4M15 17h4"/><path d="M5 19L15 9l2 2L7 21z"/><path d="M14 6l1-3 1 3 3 1-3 1-1 3-1-3-3-1z"/></svg><span class="hide-s">누끼</span></button>
   <input type="file" id="imgFile" accept="image/*" hidden>
   <button class="b" id="cropBtn" aria-pressed="false" title="저장할 캔버스 영역을 사각형으로 지정"><svg viewBox="0 0 24 24"><path d="M6 2v16h16"/><path d="M2 6h16v16"/></svg><span class="hide-s">영역</span></button>
   <button class="b" id="uiBtn" title="그림판 밝게 / 어둡게"><svg viewBox="0 0 24 24" id="uiIco"></svg><span class="hide-s" id="uiTxt"></span></button>
@@ -475,6 +476,7 @@ function runWand(o){if(!im||!im.cv)return;record();strokes.push({tool:'ie',iid:i
   sync();saveIm();toast(o.mode==='edge'?'배경을 지웠어요 · 남은 곳은 마법봉이나 정밀 지우개로 다듬으세요':'눌러진 색 영역을 지웠어요')}
 $('iAuto').onclick=()=>runWand({mode:'edge',tol:+$('iTol').value});
 $('iWand').onclick=()=>setWand(!wandOn);
+$('cutBtn').onclick=()=>{if(!im){toast('누끼를 딸 이미지를 골라 주세요');$('imgFile').click()}else{setImging(true);$('iAuto').focus()}};
 function toImg(p){const f=im.cv.width/im.w;return[(p[0]-im.x)*f,(p[1]-im.y)*f,p[2]]}
 function rebuildImg(){if(!im)return;if(!im.cv){im.cv=document.createElement('canvas');im.ctx=im.cv.getContext('2d')}
   im.cv.width=im.img.width;im.cv.height=im.img.height;const c=im.ctx;c.globalCompositeOperation='source-over';c.globalAlpha=1;c.drawImage(im.img,0,0);
