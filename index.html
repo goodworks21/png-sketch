@@ -153,7 +153,7 @@ button,input{font:inherit;color:inherit}
     <div class="ibox" id="ibox" hidden><div class="ih" data-h="nw"></div><div class="ih" data-h="ne"></div><div class="ih" data-h="se"></div><div class="ih" data-h="sw"></div></div>
   </div>
   <div class="ipanel" id="ipanel">
-    <span>이미지를 끌어 옮기고, 모서리로 크기 조절</span>
+    <span>이미지를 끌어 옮기고, 모서리나 마우스 휠로 크기 조절</span>
     <label class="tg">투명도 <b id="iOpV">0%</b><input type="range" id="iOp" min="0" max="90" value="0" aria-label="이미지 투명도 (0%는 원래대로 선명)" style="width:90px;accent-color:var(--acc)"></label>
     <label class="tg"><input type="checkbox" id="iInc">이미지도 함께 저장</label>
     <label class="tg" title="정밀 지우개로 문지른 이미지 부분이 투명해져요"><input type="checkbox" id="iErs" checked>정밀 지우개로 이미지도 지우기</label>
@@ -550,6 +550,14 @@ iLayer.addEventListener('pointermove',e=>{if(!idrag||e.pointerId!==idrag.id)retu
   if(idrag.mode==='move'){im.x=o.x+x-idrag.sx;im.y=o.y+y-idrag.sy}
   else{const k=Math.max(.05,Math.hypot(x-idrag.ax,y-idrag.ay)/idrag.d0);im.w=o.w*k;im.h=o.h*k;im.x=idrag.m.includes('w')?idrag.ax-im.w:idrag.ax;im.y=idrag.m.includes('n')?idrag.ay-im.h:idrag.ay}
   drawBg()});
+/* 마우스 휠(트랙패드 핀치 포함)로 이미지 확대·축소: 커서 위치를 기준으로 */
+let wheelT=null;
+stage.addEventListener('wheel',e=>{
+  if(!im||cropping)return;const r=stage.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  if(x<im.x||y<im.y||x>im.x+im.w||y>im.y+im.h)return;
+  e.preventDefault();const k=Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)),nw=Math.max(20,Math.min(W*20,im.w*k)),f=nw/im.w;
+  im.x=x-(x-im.x)*f;im.y=y-(y-im.y)*f;im.w=nw;im.h*=f;drawBg();
+  clearTimeout(wheelT);wheelT=setTimeout(saveIm,300)},{passive:false});
 function iEnd(e){if(idrag&&e.pointerId===idrag.id){idrag=null;saveIm()}}
 iLayer.addEventListener('pointerup',iEnd);iLayer.addEventListener('pointercancel',iEnd);
 try{const d=JSON.parse(localStorage.getItem('pngSketchImg')||'null');if(d&&d.src&&d.src.startsWith('data:image/')){const el=new Image();el.onload=()=>{im={img:el,src:d.src,id:+d.id||0,x:+d.x||0,y:+d.y||0,w:+d.w||el.width,h:+d.h||el.height,op:+d.op||1,inc:!!d.inc,ers:d.ers!==false};rebuildImg();drawBg();sync()};el.src=d.src}}catch(_){}
