@@ -132,6 +132,7 @@ button,input{font:inherit;color:inherit}
 .imging .ipanel{display:flex}
 .wanding .ibox{cursor:crosshair}
 .wbar{display:inline-flex;gap:6px;flex-wrap:wrap}
+.wsign{font-size:22px;font-weight:600;min-width:48px;padding:0}
 .stage.drop{outline:3px dashed var(--acc);outline-offset:-8px}
 .ring{position:absolute;left:0;top:0;border:1.5px solid var(--ink);border-radius:50%;box-shadow:0 0 0 1px var(--bar);pointer-events:none;opacity:0;transition:opacity .15s}
 .toast{z-index:5;position:absolute;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--bar);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90%;text-align:center}
@@ -159,6 +160,7 @@ button,input{font:inherit;color:inherit}
     <span class="psep"></span>
     <button class="b" id="iAuto" title="가장자리와 이어진 비슷한 색 배경을 한 번에 지워요">배경 자동 제거</button>
     <button class="b" id="iWand" aria-pressed="false" title="이미지를 누르면 그 색과 이어진 영역이 선택돼요 (여러 번 누르면 추가)">마법봉</button>
+    <span class="wbar" id="wmode" hidden><button class="b wsign" id="wAdd" aria-pressed="true" title="누른 곳을 선택에 더해요" aria-label="선택에 더하기">+</button><button class="b wsign" id="wSub" aria-pressed="false" title="누른 곳을 선택에서 빼요" aria-label="선택에서 빼기">−</button></span>
     <span class="wbar" id="wbar" hidden><button class="b" id="wDel">선택 영역 지우기</button><button class="b" id="wKeep">선택만 남기기</button><button class="b" id="wClr">선택 해제</button></span>
     <label class="tg" title="높일수록 더 넓은 범위의 비슷한 색까지 지워요">허용 범위<input type="range" id="iTol" min="5" max="80" value="28" aria-label="허용 범위" style="width:90px;accent-color:var(--acc)"></label>
     <button class="b" id="iNew">다른 이미지</button>
@@ -455,10 +457,10 @@ const ibox=$('ibox'),iLayer=$('ilayer');
 /* 누끼: 비슷한 색으로 이어진 영역을 투명하게 (마법봉 / 가장자리 배경 자동 제거), 경계는 살짝 부드럽게 */
 /* 마법봉 선택: 누른 곳마다 비슷한 색으로 이어진 영역을 합쳐 마스크로 */
 function selMask(a,w,h,taps,t){const m=new Uint8Array(w*h),st=new Int32Array(w*h);
-  for(const [tx,ty] of taps){const x=Math.round(tx),y=Math.round(ty);if(x<0||y<0||x>=w||y>=h)continue;const i0=(y*w+x)*4;if(!a[i0+3])continue;
+  for(const [tx,ty,sg] of taps){const v=sg===-1?0:1;const x=Math.round(tx),y=Math.round(ty);if(x<0||y<0||x>=w||y>=h)continue;const i0=(y*w+x)*4;if(!a[i0+3])continue;
     const R=a[i0],G=a[i0+1],B=a[i0+2],okp=p=>{const i=p*4;return a[i+3]>0&&Math.sqrt((a[i]-R)**2+(a[i+1]-G)**2+(a[i+2]-B)**2)<=t};
     const vis=new Uint8Array(w*h);let sp=0;const p0=y*w+x;vis[p0]=1;st[sp++]=p0;
-    while(sp){const p=st[--sp];m[p]=1;const px=p%w;
+    while(sp){const p=st[--sp];m[p]=v;const px=p%w;
       if(px>0&&!vis[p-1]&&okp(p-1)){vis[p-1]=1;st[sp++]=p-1}if(px<w-1&&!vis[p+1]&&okp(p+1)){vis[p+1]=1;st[sp++]=p+1}
       if(p>=w&&!vis[p-w]&&okp(p-w)){vis[p-w]=1;st[sp++]=p-w}if(p<w*(h-1)&&!vis[p+w]&&okp(p+w)){vis[p+w]=1;st[sp++]=p+w}}}
   return m}
@@ -482,7 +484,9 @@ function wandApply(c,o){
   for(const p of fill){a[p*4+3]=0;const x=p%w;if(x>0)soft(p-1);if(x<w-1)soft(p+1);if(p>=w)soft(p-w);if(p<w*(h-1))soft(p+w)}
   c.putImageData(d,0,0)}
 let wandOn=false;
-function setWand(on){wandOn=on;$('iWand').setAttribute('aria-pressed',String(on));stage.classList.toggle('wanding',on)}
+let wsign=1;
+function setSign(v){wsign=v;$('wAdd').setAttribute('aria-pressed',String(v===1));$('wSub').setAttribute('aria-pressed',String(v===-1))}
+function setWand(on){wandOn=on;$('wmode').hidden=!on;if(on)setSign(1);$('iWand').setAttribute('aria-pressed',String(on));stage.classList.toggle('wanding',on)}
 function runWand(o){if(!im||!im.cv)return;record();strokes.push({tool:'ie',iid:im.id,wand:o,pts:[]});
   if(!im.inc||im.op<1){im.inc=true;im.op=1;$('iInc').checked=true;$('iOp').value=0;$('iOpV').textContent='0%'}
   sync();saveIm();toast(o.mode==='edge'?'배경을 지웠어요 · 남은 곳은 마법봉이나 정밀 지우개로 다듬으세요':o.keep?'선택한 부분만 남겼어요':'선택 영역을 지웠어요')}
@@ -497,6 +501,7 @@ function wselClear(){if(!wsel.length)return;wsel=[];drawSelMask()}
 $('wDel').onclick=()=>{const t=wsel;wsel=[];drawSelMask();runWand({mode:'sel',taps:t,tol:+$('iTol').value,keep:false})};
 $('wKeep').onclick=()=>{const t=wsel;wsel=[];drawSelMask();runWand({mode:'sel',taps:t,tol:+$('iTol').value,keep:true})};
 $('wClr').onclick=wselClear;
+$('wAdd').onclick=()=>setSign(1);$('wSub').onclick=()=>setSign(-1);
 $('iTol').addEventListener('input',()=>{if(wsel.length)drawSelMask()});
 $('iAuto').onclick=()=>runWand({mode:'edge',tol:+$('iTol').value});
 $('iWand').onclick=()=>{setWand(!wandOn);if(!wandOn)wselClear()};
@@ -535,7 +540,7 @@ stage.addEventListener('dragleave',()=>stage.classList.remove('drop'));
 stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('drop');const f=[...(e.dataTransfer?.files||[])].find(f=>f.type.startsWith('image/'));if(f)loadImage(f)});
 iLayer.addEventListener('pointerdown',e=>{if(!imging||!im||idrag)return;const h=e.target.closest('.ih'),inBox=e.target.closest('.ibox');if(!h&&!inBox)return;e.preventDefault();iLayer.setPointerCapture(e.pointerId);
   const r=stage.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,o={x:im.x,y:im.y,w:im.w,h:im.h};
-  if(wandOn&&!h){const q=toImg([x,y,.5]);wsel.push([q[0],q[1]]);drawSelMask();if(wsel.length===1)toast('선택됐어요 · 다른 곳을 누르면 선택에 추가돼요');return}
+  if(wandOn&&!h){const q=toImg([x,y,.5]);if(wsign===-1&&!wsel.length){toast('빼기(−)는 선택한 다음에 써 주세요 · 먼저 +로 선택하세요');return}wsel.push([q[0],q[1],wsign]);drawSelMask();if(wsel.length===1)toast('선택됐어요 · +는 선택에 더하기, −는 빼기');return}
   if(h){const m=h.dataset.h,ax=m.includes('w')?o.x+o.w:o.x,ay=m.includes('n')?o.y+o.h:o.y;idrag={id:e.pointerId,mode:'scale',o,ax,ay,d0:Math.hypot(x-ax,y-ay)||1,m}}
   else idrag={id:e.pointerId,mode:'move',o,sx:x,sy:y}});
 iLayer.addEventListener('pointermove',e=>{if(!idrag||e.pointerId!==idrag.id)return;e.preventDefault();const r=stage.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,o=idrag.o;
