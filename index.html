@@ -559,7 +559,7 @@ stage.addEventListener('wheel',e=>{
   im.x=x-(x-im.x)*f;im.y=y-(y-im.y)*f;im.w=nw;im.h*=f;drawBg();
   clearTimeout(wheelT);wheelT=setTimeout(saveIm,300)},{passive:false});
 /* 두 손가락 핀치로 이미지 확대·축소(와 이동). 두 번째 손가락이 닿으면 진행 중이던 획은 취소 */
-const tps=new Map(),tIgnore=new Set();let pinch=null;
+const tps=new Map(),tIgnore=new Set();let pinch=null,tdrag=null; /* tdrag: 펜슬로만 켜짐일 때 한 손가락으로 이미지 이동 */
 function cancelCur(){
   if(idrag){Object.assign(im,idrag.o);idrag=null}
   if(!cur)return;
@@ -570,12 +570,15 @@ function cancelCur(){
   cur=null;ctx.globalCompositeOperation='source-over';redraw();drawSel();sync()}
 const tdist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),tmid=(a,b)=>{const r=stage.getBoundingClientRect();return[(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top]};
 stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;tps.set(e.pointerId,[e.clientX,e.clientY]);
-  if(tps.size===2&&im&&!cropping&&!pinch){cancelCur();const [a,b]=[...tps.values()];pinch={ids:[...tps.keys()],d0:tdist(a,b)||1,m0:tmid(a,b),x0:im.x,y0:im.y,w0:im.w,h0:im.h};ring.style.opacity=0;e.stopPropagation();e.preventDefault()}},true);
+  if(tps.size===1&&im&&!cropping&&!imging&&$('penOnly').checked&&tool!=='hand'){tdrag={id:e.pointerId,sx:e.clientX,sy:e.clientY,x0:im.x,y0:im.y};e.stopPropagation();e.preventDefault();return}
+  if(tps.size===2&&im&&!cropping&&!pinch){tdrag=null;cancelCur();const [a,b]=[...tps.values()];pinch={ids:[...tps.keys()],d0:tdist(a,b)||1,m0:tmid(a,b),x0:im.x,y0:im.y,w0:im.w,h0:im.h};ring.style.opacity=0;e.stopPropagation();e.preventDefault()}},true);
 stage.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')return;if(tIgnore.has(e.pointerId)){e.stopPropagation();return}if(!tps.has(e.pointerId))return;tps.set(e.pointerId,[e.clientX,e.clientY]);
+  if(tdrag&&tdrag.id===e.pointerId){e.stopPropagation();e.preventDefault();im.x=tdrag.x0+e.clientX-tdrag.sx;im.y=tdrag.y0+e.clientY-tdrag.sy;drawBg();return}
   if(!pinch||!pinch.ids.includes(e.pointerId))return;e.stopPropagation();e.preventDefault();
   const [a,b]=pinch.ids.map(i=>tps.get(i)),m=tmid(a,b),nw=Math.max(20,Math.min(W*20,pinch.w0*tdist(a,b)/pinch.d0)),f=nw/pinch.w0;
   im.x=m[0]-(pinch.m0[0]-pinch.x0)*f;im.y=m[1]-(pinch.m0[1]-pinch.y0)*f;im.w=nw;im.h=pinch.h0*f;drawBg()},true);
 function tUp(e){if(e.pointerType!=='touch')return;tps.delete(e.pointerId);
+  if(tdrag&&tdrag.id===e.pointerId){tdrag=null;e.stopPropagation();saveIm();return}
   if(tIgnore.has(e.pointerId)){tIgnore.delete(e.pointerId);e.stopPropagation();return}
   if(pinch&&pinch.ids.includes(e.pointerId)){e.stopPropagation();for(const i of pinch.ids)if(i!==e.pointerId&&tps.has(i))tIgnore.add(i);pinch=null;saveIm()}}
 stage.addEventListener('pointerup',tUp,true);stage.addEventListener('pointercancel',tUp,true);
