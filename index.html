@@ -355,9 +355,11 @@ let hist=[],fut=[];
 const snap=()=>{const a=strokes.slice();a.imPos=im?{x:im.x,y:im.y}:null;return a}; /* 이미지 위치도 함께 기록 (손 도구 되돌리기) */
 function restore(a){strokes=a.slice();if(a.imPos&&im){im.x=a.imPos.x;im.y=a.imPos.y;saveIm()}}
 function record(){hist.push(snap());if(hist.length>300)hist.shift();fut=[]}
-function sync(){if(im&&im.cv){rebuildImg();drawBg()}$('undo').disabled=!hist.length;$('redo').disabled=!fut.length;$('hint').style.opacity=strokes.length||im?0:1;try{localStorage.setItem('pngSketch',JSON.stringify(strokes))}catch(_){}}
-$('undo').onclick=()=>{if(hist.length&&!cur){selClear();wselClear();fut.push(snap());restore(hist.pop());redraw();sync()}};
-$('redo').onclick=()=>{if(fut.length&&!cur){selClear();wselClear();hist.push(snap());restore(fut.pop());redraw();sync()}};
+function sync(){if(im&&im.cv){rebuildImg();drawBg()}updUR();$('hint').style.opacity=strokes.length||im?0:1;try{localStorage.setItem('pngSketch',JSON.stringify(strokes))}catch(_){}}
+$('undo').onclick=()=>{if(wsel.length&&!cur){wredo.push(wsel.pop());drawSelMask();return} /* 마법봉 선택 중에는 마지막 누름부터 되돌림 */
+  if(hist.length&&!cur){selClear();wselClear();fut.push(snap());restore(hist.pop());redraw();sync()}};
+$('redo').onclick=()=>{if(wredo.length&&!cur){wsel.push(wredo.pop());drawSelMask();return}
+  if(fut.length&&!cur){selClear();wselClear();hist.push(snap());restore(fut.pop());redraw();sync()}};
 document.addEventListener('keydown',e=>{if(sel.size&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();selDelete();return}if(e.key==='Escape')selClear();if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?$('redo'):$('undo')).click()}});
 $('clr').onclick=()=>{if(strokes.length)$('mClr').classList.add('on')};
 $('clrNo').onclick=()=>$('mClr').classList.remove('on');
@@ -490,16 +492,17 @@ function setWand(on){wandOn=on;$('wmode').hidden=!on;if(on)setSign(1);$('iWand')
 function runWand(o){if(!im||!im.cv)return;record();strokes.push({tool:'ie',iid:im.id,wand:o,pts:[]});
   if(!im.inc||im.op<1){im.inc=true;im.op=1;$('iInc').checked=true;$('iOp').value=0;$('iOpV').textContent='0%'}
   sync();saveIm();toast(o.mode==='edge'?'배경을 지웠어요 · 남은 곳은 마법봉이나 정밀 지우개로 다듬으세요':o.keep?'선택한 부분만 남겼어요':'선택 영역을 지웠어요')}
-let wsel=[];
+let wsel=[],wredo=[];
+function updUR(){$('undo').disabled=!hist.length&&!wsel.length;$('redo').disabled=!fut.length&&!wredo.length}
 function drawSelMask(){if(!im||!im.cv)return;if(!wsel.length){im.selCv=null}else{const w=im.cv.width,h=im.cv.height,d=im.ctx.getImageData(0,0,w,h),m=selMask(d.data,w,h,wsel,+$('iTol').value*2.2);
     const sc=im.selCv||document.createElement('canvas');sc.width=w;sc.height=h;const x=sc.getContext('2d'),o=x.createImageData(w,h),q=o.data;
     for(let p=0;p<w*h;p++)if(m[p]){const i=p*4,x0=p%w,y0=(p-x0)/w,edge=x0===0||y0===0||x0===w-1||y0===h-1||!m[p-1]||!m[p+1]||!m[p-w]||!m[p+w];
       if(edge){const k=((x0+y0)>>2)&1;q[i]=q[i+1]=q[i+2]=k?255:0;q[i+3]=255}else{q[i]=0;q[i+1]=170;q[i+2]=255;q[i+3]=((x0>>3)+(y0>>3))&1?120:70}} /* 파란 반투명 + 흑백 점선 테두리 */
     x.putImageData(o,0,0);im.selCv=sc}
-  $('wbar').hidden=!wsel.length;drawBg()}
-function wselClear(){if(!wsel.length)return;wsel=[];drawSelMask()}
-$('wDel').onclick=()=>{const t=wsel;wsel=[];drawSelMask();runWand({mode:'sel',taps:t,tol:+$('iTol').value,keep:false})};
-$('wKeep').onclick=()=>{const t=wsel;wsel=[];drawSelMask();runWand({mode:'sel',taps:t,tol:+$('iTol').value,keep:true})};
+  $('wbar').hidden=!wsel.length;updUR();drawBg()}
+function wselClear(){wredo=[];if(!wsel.length){updUR();return}wsel=[];drawSelMask()}
+$('wDel').onclick=()=>{const t=wsel;wsel=[];wredo=[];drawSelMask();runWand({mode:'sel',taps:t,tol:+$('iTol').value,keep:false})};
+$('wKeep').onclick=()=>{const t=wsel;wsel=[];wredo=[];drawSelMask();runWand({mode:'sel',taps:t,tol:+$('iTol').value,keep:true})};
 $('wClr').onclick=wselClear;
 $('wAdd').onclick=()=>setSign(1);$('wSub').onclick=()=>setSign(-1);
 $('iTol').addEventListener('input',()=>{if(wsel.length)drawSelMask()});
@@ -540,7 +543,7 @@ stage.addEventListener('dragleave',()=>stage.classList.remove('drop'));
 stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('drop');const f=[...(e.dataTransfer?.files||[])].find(f=>f.type.startsWith('image/'));if(f)loadImage(f)});
 iLayer.addEventListener('pointerdown',e=>{if(!imging||!im||idrag)return;const h=e.target.closest('.ih'),inBox=e.target.closest('.ibox');if(!h&&!inBox)return;e.preventDefault();iLayer.setPointerCapture(e.pointerId);
   const r=stage.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,o={x:im.x,y:im.y,w:im.w,h:im.h};
-  if(wandOn&&!h){const q=toImg([x,y,.5]);if(wsign===-1&&!wsel.length){toast('빼기(−)는 선택한 다음에 써 주세요 · 먼저 +로 선택하세요');return}wsel.push([q[0],q[1],wsign]);drawSelMask();if(wsel.length===1)toast('선택됐어요 · +는 선택에 더하기, −는 빼기');return}
+  if(wandOn&&!h){const q=toImg([x,y,.5]);if(wsign===-1&&!wsel.length){toast('빼기(−)는 선택한 다음에 써 주세요 · 먼저 +로 선택하세요');return}wredo=[];wsel.push([q[0],q[1],wsign]);drawSelMask();if(wsel.length===1)toast('선택됐어요 · +는 선택에 더하기, −는 빼기');return}
   if(h){const m=h.dataset.h,ax=m.includes('w')?o.x+o.w:o.x,ay=m.includes('n')?o.y+o.h:o.y;idrag={id:e.pointerId,mode:'scale',o,ax,ay,d0:Math.hypot(x-ax,y-ay)||1,m}}
   else idrag={id:e.pointerId,mode:'move',o,sx:x,sy:y}});
 iLayer.addEventListener('pointermove',e=>{if(!idrag||e.pointerId!==idrag.id)return;e.preventDefault();const r=stage.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,o=idrag.o;
